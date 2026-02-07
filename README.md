@@ -4,11 +4,12 @@ A multi-phase todo list application featuring an AI-powered chat interface for n
 
 ## Overview
 
-This project demonstrates a full-stack todo application developed in three phases:
+This project demonstrates a full-stack todo application developed in four phases:
 
 - **Phase I**: In-memory console application (TypeScript/Bun)
 - **Phase II**: Full-stack web application with authentication (Next.js + FastAPI)
 - **Phase III**: AI-powered chat interface for task management (Gemini API)
+- **Phase IV**: Kubernetes deployment with Docker containerization and Helm charts
 
 ## Features
 
@@ -18,6 +19,9 @@ This project demonstrates a full-stack todo application developed in three phase
 - **User Isolation** - Strict data separation between users
 - **Persistent Storage** - Tasks stored in Neon PostgreSQL database
 - **Responsive UI** - Works on mobile, tablet, and desktop devices
+- **Docker Containerization** - Backend and frontend containerized for deployment
+- **Kubernetes Deployment** - Production-ready Helm charts for K8s orchestration
+- **Cloud-Native** - Scalable, resilient architecture with health monitoring
 
 ---
 
@@ -33,6 +37,15 @@ Before starting, ensure you have:
 | Git | 2.x+ | `git --version` |
 | PostgreSQL | 15+ (or Neon) | [neon.tech](https://neon.tech) |
 | Gemini API Key | - | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+
+### Additional (Phase IV - Kubernetes Deployment)
+
+| Requirement | Version | Check Command |
+|-------------|---------|---------------|
+| Docker | 24.0+ | `docker --version` |
+| Minikube | 1.30+ | `minikube version` |
+| kubectl | 1.28+ | `kubectl version --client` |
+| Helm | 3.12+ | `helm version` |
 
 ---
 
@@ -91,6 +104,167 @@ After setup, verify the application is running:
 | Frontend | http://localhost:3000 | Login page |
 | Backend API | http://localhost:8000/docs | Swagger UI |
 | Chat Interface | http://localhost:3000/chat | AI chat (after login) |
+
+---
+
+## Phase IV: Kubernetes Deployment
+
+This application is fully containerized and ready for Kubernetes deployment with production-ready Helm charts.
+
+### Docker Images
+
+Build Docker images for both services:
+
+```bash
+# Build backend image
+cd backend
+docker build -t todo-backend:latest .
+
+# Build frontend image
+cd ../frontend
+docker build -t todo-frontend:latest .
+
+# Verify images
+docker images | grep todo-
+```
+
+### Deploy to Minikube (Local Kubernetes)
+
+**Prerequisites:** Minikube running and kubectl configured
+
+**Step 1: Start Minikube**
+```bash
+minikube start --cpus=4 --memory=4096
+```
+
+**Step 2: Load Images into Minikube**
+```bash
+# Point to Minikube's Docker daemon
+eval $(minikube docker-env)
+
+# Rebuild images in Minikube
+docker build -t todo-backend:latest ./backend
+docker build -t todo-frontend:latest ./frontend
+
+# Or load existing images
+minikube image load todo-backend:latest
+minikube image load todo-frontend:latest
+```
+
+**Step 3: Deploy with Helm**
+```bash
+# Install the application
+helm install todo-chatbot ./todo-chatbot
+
+# Check deployment status
+kubectl get pods
+kubectl get svc
+```
+
+**Step 4: Access the Application**
+
+Due to WSL2 networking, use port forwarding:
+
+```bash
+# Frontend (in one terminal)
+kubectl port-forward svc/todo-chatbot-frontend 3000:3000 --address 0.0.0.0
+
+# Backend (in another terminal)
+kubectl port-forward svc/todo-chatbot-backend 8000:8000 --address 0.0.0.0
+```
+
+**Access URLs:**
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8000
+- API Docs: http://localhost:8000/docs
+
+**Kubernetes Dashboard:**
+```bash
+# Enable dashboard
+minikube addons enable dashboard
+minikube addons enable metrics-server
+
+# Access dashboard
+kubectl port-forward -n kubernetes-dashboard svc/kubernetes-dashboard 9090:80 --address 0.0.0.0
+```
+
+Dashboard URL: http://localhost:9090
+
+### Kubernetes Resources
+
+The Helm chart deploys:
+
+| Resource | Type | Description |
+|----------|------|-------------|
+| **Backend Deployment** | Deployment | FastAPI pods with health checks |
+| **Frontend Deployment** | Deployment | Next.js pods with health checks |
+| **Backend Service** | NodePort/LoadBalancer | Exposes backend on port 8000 |
+| **Frontend Service** | NodePort/LoadBalancer | Exposes frontend on port 3000 |
+| **ConfigMaps** | ConfigMap | Environment configuration |
+| **Service Account** | ServiceAccount | Pod identity and RBAC |
+
+### Helm Chart Configuration
+
+The application uses Helm for Kubernetes deployment. Key features:
+
+- **Separate Backend & Frontend Deployments** - Independent scaling and updates
+- **Health Checks** - Liveness and readiness probes configured
+- **Resource Limits** - CPU and memory constraints set
+- **Environment Variables** - All secrets and configs templated
+- **NodePort Services** - Easy local access via Minikube
+- **Production Ready** - Follows K8s best practices
+
+**Customize deployment:**
+
+Edit `todo-chatbot/values.yaml` to:
+- Change replica counts
+- Adjust resource limits
+- Update environment variables
+- Configure service types
+- Enable autoscaling
+
+### Management Commands
+
+```bash
+# View all resources
+kubectl get all
+
+# Check pod logs
+kubectl logs -l app.kubernetes.io/component=backend -f
+kubectl logs -l app.kubernetes.io/component=frontend -f
+
+# Scale deployments
+kubectl scale deployment todo-chatbot-backend --replicas=3
+kubectl scale deployment todo-chatbot-frontend --replicas=3
+
+# Update deployment
+helm upgrade todo-chatbot ./todo-chatbot
+
+# Uninstall
+helm uninstall todo-chatbot
+```
+
+### Production Deployment Considerations
+
+For production Kubernetes clusters (EKS, GKE, AKS):
+
+1. **Container Registry** - Push images to Docker Hub, ECR, or GCR
+2. **Ingress Controller** - Use Ingress instead of NodePort
+3. **TLS/SSL** - Configure cert-manager for HTTPS
+4. **Secrets Management** - Use Kubernetes Secrets or external secret managers
+5. **Persistent Storage** - Configure persistent volumes if needed
+6. **Monitoring** - Set up Prometheus and Grafana
+7. **Logging** - Integrate with ELK stack or cloud logging
+8. **CI/CD** - Automate deployments with GitHub Actions or GitLab CI
+
+### Documentation
+
+Detailed Kubernetes deployment documentation:
+
+- **KUBERNETES_DEPLOYMENT.md** - Complete deployment guide
+- **KUBERNETES_URLS.md** - Access URLs and dashboard info
+- **WSL_ACCESS_FIX.md** - WSL2 networking solutions
+- **DOCKER_IMAGES.md** - Docker build and management guide
 
 ---
 
@@ -155,8 +329,20 @@ todo-fullstack/
 │   ├── prompts/         # Prompt History Records (PHRs)
 │   └── adr/             # Architecture Decision Records
 │
+├── todo-chatbot/        # Phase IV: Helm chart for Kubernetes
+│   ├── Chart.yaml       # Helm chart metadata
+│   ├── values.yaml      # Configuration values
+│   └── templates/       # Kubernetes manifests
+│       ├── deployment.yaml  # Backend & Frontend deployments
+│       ├── service.yaml     # NodePort services
+│       ├── serviceaccount.yaml
+│       └── NOTES.txt    # Post-install instructions
+│
 ├── .specify/            # SpecKit Plus templates and scripts
 ├── CLAUDE.md            # Agent instructions
+├── KUBERNETES_DEPLOYMENT.md  # K8s deployment guide
+├── KUBERNETES_URLS.md   # Access URLs and dashboard
+├── DOCKER_IMAGES.md     # Docker build guide
 └── README.md            # This file
 ```
 
@@ -167,6 +353,7 @@ todo-fullstack/
 | `console/` | I | Standalone console todo app with in-memory storage |
 | `frontend/` | II/III | Next.js web application with auth and chat UI |
 | `backend/` | II/III | FastAPI REST API with PostgreSQL and Gemini AI |
+| `todo-chatbot/` | IV | Helm chart for Kubernetes deployment |
 | `specs/` | All | Specification documents driving development |
 | `history/` | All | Development history and architectural decisions |
 
@@ -371,10 +558,12 @@ This project was created as part of a coding exercise. Feel free to use and modi
 
 Built with:
 
-- **Frontend**: Next.js 16+, React, TypeScript, Tailwind CSS, Better Auth
+- **Frontend**: Next.js 16+, React 19, TypeScript, Tailwind CSS, Better Auth
 - **Backend**: FastAPI, Python 3.13+, SQLModel, asyncpg
 - **Database**: PostgreSQL (Neon serverless)
-- **AI**: Google Gemini API
+- **AI**: Google Gemini API 2.5 Flash, Cohere Embeddings
+- **Containerization**: Docker multi-stage builds
+- **Orchestration**: Kubernetes (Minikube), Helm 3
 - **Development**: Following Spec-Driven Development methodology
 "# todo-fullstack-chatbot" 
 "# Hackathon-2-The-Evolution-of-Todo" 
